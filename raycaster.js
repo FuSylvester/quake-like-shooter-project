@@ -110,8 +110,63 @@ function renderStrip(ctx, rayX, angle, playerX, playerY, mapWidth, mapHeight) {
     };
 }
 
+// Render sprites (enemies)
+function renderSprites(ctx, playerX, playerY, playerAngle, enemies) {
+    const enemySprites = [];
+
+    // Collect all visible enemies
+    for (const enemy of enemies) {
+        const spriteInfo = enemy.getSpritePos(playerX, playerY, playerAngle);
+        if (spriteInfo.visible) {
+            enemySprites.push({
+                enemy: enemy,
+                dist: spriteInfo.dist,
+                angle: spriteInfo.angle
+            });
+        }
+    }
+
+    // Sort by distance (farther first)
+    enemySprites.sort((a, b) => b.dist - a.dist);
+
+    // Draw sprites
+    for (const sprite of enemySprites) {
+        const dx = sprite.enemy.x - playerX;
+        const dy = sprite.enemy.y - playerY;
+        const dist = sprite.dist;
+
+        // Calculate billboard angle (make sprite face player)
+        let angle = Math.atan2(dy, dx);
+        let angleDiff = angle - playerAngle;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+
+        // Calculate sprite size (closer = bigger)
+        const spriteSize = (sprite.enemy.spriteSize * VIEW_HEIGHT) / dist;
+        const spriteHeight = Math.min(spriteSize, VIEW_HEIGHT * 0.8);
+        const spriteWidth = spriteHeight;
+
+        // Calculate sprite position
+        const spriteX = VIEW_WIDTH / 2 + (sprite.angle / FOV) * VIEW_WIDTH;
+        const spriteY = VIEW_HEIGHT / 2;
+
+        const drawStartY = spriteY - spriteHeight / 2;
+        const drawEndY = spriteY + spriteHeight / 2;
+        const drawStartX = spriteX - spriteWidth / 2;
+        const drawEndX = spriteX + spriteWidth / 2;
+
+        // Draw red blob sprite
+        ctx.fillStyle = '#FF0000'; // Red enemy
+        ctx.fillRect(drawStartX, drawStartY, spriteWidth, spriteHeight);
+
+        // Add lighter center for 3D effect
+        ctx.fillStyle = '#FF4444';
+        ctx.fillRect(drawStartX + spriteWidth * 0.2, drawStartY + spriteHeight * 0.2, spriteWidth * 0.6, spriteHeight * 0.6);
+    }
+}
+
 // Render entire frame
-function renderFrame(ctx, playerX, playerY, playerAngle, mapWidth, mapHeight) {
+function renderFrame(ctx, playerX, playerY, playerAngle, mapWidth, mapHeight, enemies = []) {
     // Clear screen with ceiling color
     ctx.fillStyle = `rgb(${CEILING_COLOR.r}, ${CEILING_COLOR.g}, ${CEILING_COLOR.b})`;
     ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT / 2);
@@ -125,6 +180,9 @@ function renderFrame(ctx, playerX, playerY, playerAngle, mapWidth, mapHeight) {
         const rayAngle = playerAngle - HALF_FOV + (x / VIEW_WIDTH) * FOV;
         renderStrip(ctx, x, rayAngle, playerX, playerY, mapWidth, mapHeight);
     }
+
+    // Render sprites (enemies)
+    renderSprites(ctx, playerX, playerY, playerAngle, enemies);
 }
 
 // Initialize global wall map reference

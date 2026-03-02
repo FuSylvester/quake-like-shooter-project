@@ -82,11 +82,11 @@ class Player {
         const newY = this.y + this.vy * dt;
 
         // Collision detection
-        if (!this.checkCollision(newX, this.y, this.radius)) {
+        if (!this.checkCollision(newX, this.y, this.radius, mapWidth, mapHeight)) {
             this.x = newX;
         }
 
-        if (!this.checkCollision(this.x, newY, this.radius)) {
+        if (!this.checkCollision(this.x, newY, this.radius, mapWidth, mapHeight)) {
             this.y = newY;
         }
 
@@ -101,7 +101,7 @@ class Player {
         if (this.angle >= Math.PI * 2) this.angle -= Math.PI * 2;
     }
 
-    checkCollision(x, y, radius) {
+    checkCollision(x, y, radius, mapWidth, mapHeight) {
         const margin = radius + 2;
 
         const minX = Math.floor((x - margin) / TILE_SIZE);

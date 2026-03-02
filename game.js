@@ -1,10 +1,33 @@
 // Main game loop and state management
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+let canvas = null;
+let ctx = null;
 
-// Set canvas size
-canvas.width = VIEW_WIDTH;
-canvas.height = VIEW_HEIGHT;
+// Initialize canvas context
+function initCanvas() {
+    canvas = document.getElementById('gameCanvas');
+    if (!canvas) {
+        console.error('Canvas element not found!');
+        return false;
+    }
+
+    try {
+        ctx = canvas.getContext('2d');
+        if (!ctx) {
+            console.error('Failed to get canvas context!');
+            return false;
+        }
+
+        // Set canvas size
+        canvas.width = VIEW_WIDTH;
+        canvas.height = VIEW_HEIGHT;
+
+        console.log('✓ Canvas initialized:', VIEW_WIDTH + 'x' + VIEW_HEIGHT);
+        return true;
+    } catch (error) {
+        console.error('Error initializing canvas:', error);
+        return false;
+    }
+}
 
 // Game state
 let gameState = {
@@ -24,38 +47,62 @@ window.lastTime = 0;
 
 // Initialize game
 function init() {
-    // Create screen shake
-    window.shake = new ScreenShake();
+    try {
+        console.log('=== Game Initialization ===');
 
-    // Create player
-    window.player = new Player(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+        // Initialize canvas first
+        if (!initCanvas()) {
+            throw new Error('Failed to initialize canvas');
+        }
 
-    // Create enemy
-    const enemy = new Enemy(ENEMY_SPAWN.x, ENEMY_SPAWN.y);
-    window.enemies.push(enemy);
+        // Create screen shake
+        window.shake = new ScreenShake();
+        console.log('✓ ScreenShake created');
 
-    // Set wall map for raycaster
-    window.WALL_MAP = MAP_DATA;
+        // Create player
+        window.player = new Player(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+        console.log('✓ Player created at:', PLAYER_SPAWN.x, PLAYER_SPAWN.y);
 
-    // Setup input
-    setupInput();
+        // Create enemy
+        const enemy = new Enemy(ENEMY_SPAWN.x, ENEMY_SPAWN.y);
+        window.enemies.push(enemy);
+        console.log('✓ Enemy created');
 
-    // Start loading screen
-    startLoading();
+        // Set wall map for raycaster
+        window.WALL_MAP = MAP_DATA;
+        console.log('✓ Wall map set');
 
-    // Start game loop
-    requestAnimationFrame(gameLoop);
+        // Setup input
+        setupInput();
+        console.log('✓ Input handlers set up');
+
+        // Start loading screen
+        startLoading();
+        console.log('✓ Loading screen started');
+
+        // Start game loop
+        requestAnimationFrame(gameLoop);
+        console.log('✓ Game loop started');
+        console.log('=== Initialization Complete ===');
+    } catch (error) {
+        console.error('❌ Error during initialization:', error);
+        alert('Error initializing game: ' + error.message);
+    }
 }
 
 // Loading screen animation
 function startLoading() {
+    console.log('Loading screen: Starting interval');
+
     const loadingInterval = setInterval(() => {
         gameState.loadingProgress += 2;
 
         if (gameState.loadingProgress >= 100) {
             clearInterval(loadingInterval);
+            console.log('Loading complete: Progress = 100');
             gameState.loading = false;
             gameState.isRunning = true;
+            console.log('Game state: isRunning = true');
         }
     }, 30); // 3 seconds total
 
@@ -80,7 +127,8 @@ function onEnemyDeath(x, y) {
     // Enemy respawn after 5 seconds
     setTimeout(() => {
         const newEnemy = new Enemy(ENEMY_SPAWN.x, ENEMY_SPAWN.y);
-        window.enemies.push(newEnemy);
+        // Ensure only one enemy exists
+        window.enemies = [newEnemy];
     }, 5000);
 }
 
@@ -111,15 +159,25 @@ window.spawnBlood = spawnBlood;
 
 // Main game loop
 function gameLoop(timestamp) {
-    const dt = (timestamp - window.lastTime) / 1000;
-    window.lastTime = timestamp;
+    try {
+        if (!ctx) {
+            console.log('Canvas not initialized yet, waiting...');
+            requestAnimationFrame(gameLoop);
+            return;
+        }
 
-    if (dt < 0.1) { // Prevent huge dt on tab switch
-        update(dt);
+        const dt = (timestamp - window.lastTime) / 1000;
+        window.lastTime = timestamp;
+
+        if (dt < 0.1) { // Prevent huge dt on tab switch
+            update(dt);
+        }
+        render();
+
+        requestAnimationFrame(gameLoop);
+    } catch (error) {
+        console.error('Error in game loop:', error);
     }
-    render();
-
-    requestAnimationFrame(gameLoop);
 }
 
 // Update game state
@@ -134,7 +192,7 @@ function update(dt) {
 
     // Update enemies
     window.enemies.forEach(enemy => {
-        enemy.update(dt, window.player.x, window.player.y, window.player.angle);
+        enemy.update(dt, window.player.x, window.player.y);
     });
 
     // Update particles
@@ -169,34 +227,44 @@ function update(dt) {
 
 // Render game frame
 function render() {
-    // Apply screen shake
-    const shakeOffset = window.shake.apply();
-
-    // Clear context
-    ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
-
-    // Save context for shake
-    ctx.save();
-    ctx.translate(shakeOffset.x, shakeOffset.y);
-
-    // Draw game
-    renderFrame(ctx, window.player.x, window.player.y, window.player.angle, MAP_WIDTH, MAP_HEIGHT);
-
-    // Draw particles
-    drawParticles(ctx);
-
-    // Draw weapon
-    Weapon.draw(ctx, window.player.alive);
-
-    // Restore context
-    ctx.restore();
-
-    // Draw HUD (on top, no shake)
-    drawHUD(ctx, window.player, ammo, 0);
-
-    // Handle loading screen
+    // Handle loading screen first (before any rendering operations)
     if (gameState.loading) {
-        drawLoadingFrame(gameState.loadingProgress);
+        drawLoadingFrame(ctx, gameState.loadingProgress);
+        return; // Don't draw game when loading
+    }
+
+    // Check if game is ready
+    if (!ctx || !window.player) {
+        return;
+    }
+
+    try {
+        // Apply screen shake
+        const shakeOffset = window.shake.apply();
+
+        // Clear context
+        ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+
+        // Save context for shake
+        ctx.save();
+        ctx.translate(shakeOffset.x, shakeOffset.y);
+
+        // Draw game
+        renderFrame(ctx, window.player.x, window.player.y, window.player.angle, MAP_WIDTH, MAP_HEIGHT, window.enemies);
+
+        // Draw particles
+        drawParticles(ctx);
+
+        // Draw weapon
+        Weapon.draw(ctx, window.player.alive);
+
+        // Restore context
+        ctx.restore();
+
+        // Draw HUD (on top, no shake)
+        drawHUD(ctx, window.player, ammo, 0);
+    } catch (error) {
+        console.error('Error during render:', error);
     }
 }
 

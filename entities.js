@@ -2,7 +2,7 @@
 const WEAPON_FIRE_RATE = 150; // ms between shots
 const ENEMY_DAMAGE = 25;
 const ENEMY_FIRE_RATE = 1000; // ms
-const ENEMY_HEALTH = 75; // 3 hits to kill
+const ENEMY_HEALTH = 100; // 4 hits to kill
 
 class Enemy {
     constructor(x, y) {
@@ -11,47 +11,24 @@ class Enemy {
         this.health = ENEMY_HEALTH;
         this.maxHealth = ENEMY_HEALTH;
         this.lastFireTime = 0;
-        this.state = 'PATROL';
-        this.patrolIndex = 0;
-        this.visible = false;
-
-        // Patrol waypoints
-        this.waypoints = [
-            { x: x, y: y },
-            { x: x - 100, y: y },
-            { x: x, y: y - 100 },
-            { x: x, y: y }
-        ];
+        this.angle = 0;
+        this.spriteSize = 100; // Size of the sprite on screen
     }
 
-    update(dt, playerX, playerY, playerAngle) {
+    update(dt, playerX, playerY) {
         if (this.health <= 0) return;
 
         const distToPlayer = distance(this, { x: playerX, y: playerY });
 
-        // Check if player is in FOV
-        const angleToPlayer = Math.atan2(playerY - this.y, playerX - this.x);
-        let angleDiff = angleToPlayer - this.angle;
-        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-
-        this.visible = Math.abs(angleDiff) < Math.PI / 3 && distToPlayer < 500;
-
-        if (this.visible) {
-            this.state = 'CHASE';
-        } else {
-            this.state = 'PATROL';
-        }
-
-        if (this.state === 'CHASE') {
-            // Move toward player
+        // Simple AI: move toward player if within 600 units
+        if (distToPlayer < 600) {
             const targetAngle = Math.atan2(playerY - this.y, playerX - this.x);
             const angleDiff = targetAngle - this.angle;
             this.angle = angleDiff;
 
-            const speed = 80; // Enemy speed
-            const newX = this.x + Math.cos(targetAngle) * speed * dt;
-            const newY = this.y + Math.sin(targetAngle) * speed * dt;
+            const speed = 100 * dt; // Enemy speed
+            const newX = this.x + Math.cos(targetAngle) * speed;
+            const newY = this.y + Math.sin(targetAngle) * speed;
 
             if (!checkEnemyCollision(newX, newY)) {
                 this.x = newX;
@@ -64,43 +41,16 @@ class Enemy {
                 this.lastFireTime = now;
                 this.fire(playerX, playerY);
             }
-        } else if (this.state === 'PATROL') {
-            // Move to next waypoint
-            const target = this.waypoints[this.patrolIndex];
-            const dist = distance(this, target);
-
-            if (dist < 20) {
-                this.patrolIndex = (this.patrolIndex + 1) % this.waypoints.length;
-            } else {
-                const angle = Math.atan2(target.y - this.y, target.x - this.x);
-                this.angle = angle;
-
-                const newX = this.x + Math.cos(angle) * 40 * dt;
-                const newY = this.y + Math.sin(angle) * 40 * dt;
-
-                if (!checkEnemyCollision(newX, newY)) {
-                    this.x = newX;
-                    this.y = newY;
-                }
-            }
         }
     }
 
     fire(playerX, playerY) {
-        // Check if player is in line of sight
+        // Check if player is in line of sight (direct line, no walls)
         const angle = Math.atan2(playerY - this.y, playerX - this.x);
-        let angleDiff = angle - this.angle;
-        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-
-        if (Math.abs(angleDiff) < Math.PI / 2) {
-            // Raycast to player
-            const rayResult = raycastToTarget(this.x, this.y, angle, playerX, playerY);
-            if (rayResult.hit) {
-                // Hit player
-                if (window.handleEnemyHit) {
-                    window.handleEnemyHit(ENEMY_DAMAGE);
-                }
+        const rayResult = raycastToTarget(this.x, this.y, angle, playerX, playerY);
+        if (rayResult.hit) {
+            if (window.handleEnemyHit) {
+                window.handleEnemyHit(ENEMY_DAMAGE);
             }
         }
     }
@@ -124,6 +74,31 @@ class Enemy {
         }
 
         return false;
+    }
+
+    // Get sprite render position for raycaster
+    getSpritePos(playerX, playerY, playerAngle) {
+        // Calculate sprite position relative to camera
+        const dx = this.x - playerX;
+        const dy = this.y - playerY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // Check if sprite is in view (front hemisphere)
+        const spriteAngle = Math.atan2(dy, dx);
+        let angleDiff = spriteAngle - playerAngle;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+
+        // Only render if in front of player and within distance
+        if (Math.abs(angleDiff) < Math.PI / 2 && dist < 800 && dist > 100) {
+            return {
+                visible: true,
+                dist: dist,
+                angle: angleDiff
+            };
+        }
+
+        return { visible: false };
     }
 }
 

@@ -18,6 +18,12 @@ function drawHUD(ctx, player, ammo, frameCount) {
     // Ammo counter (center)
     drawAmmoCounter(ctx, HUD_WIDTH / 2 - 30, 12, ammo);
 
+    // Kill the red blob instruction
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 10px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('KILL THE RED BLOB', HUD_WIDTH / 2, 25);
+
     // Crosshair (center)
     drawCrosshair(ctx, HUD_WIDTH / 2, HUD_HEIGHT / 2);
 
