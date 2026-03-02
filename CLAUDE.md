@@ -1,0 +1,149 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Running the Game
+
+The game is a single HTML file application:
+- Open `index.html` in any modern browser (Chrome, Edge, Firefox)
+- Click to lock mouse pointer
+- WASD - move, Mouse - look, Left Click - fire, R - reload/respawn
+
+No build tools required - runs directly from file system.
+
+## Architecture Overview
+
+The game uses a custom 3D raycasting engine (Doom-style) with the following core systems:
+
+### Rendering Pipeline
+1. **Game Loop** (`game.js`) - Runs at 60 FPS using `requestAnimationFrame`
+2. **Update Phase** - Applies physics, AI, and state changes
+3. **Render Phase** - Raycasts vertical strips, draws walls/floor/ceiling
+4. **HUD Overlay** - Renders on top with CRT scanlines effect
+
+### Resolution & Pixelation
+- Internal rendering: 320x200 canvas
+- CSS scaling: `image-rendering: pixelated` for authentic chunky pixels
+- No texture mapping in MVP (solid colors only)
+
+## Global State Pattern
+
+The game uses `window` object for cross-file communication - this is a MVP constraint, not a design choice.
+
+Key global references set in `game.js`:
+- `window.player` - Player instance
+- `window.enemies` - Array of Enemy instances
+- `window.shake` - ScreenShake instance
+- `window.WALL_MAP` - Map data for raycasting
+- `window.handleEnemyHit` - Callback for enemy attacks
+- `window.onEnemyDeath` - Callback for enemy death
+- `window.drawMuzzleFlash` - Callback for weapon effects
+- `window.spawnBlood` - Function to spawn blood particles
+
+When modifying enemy/player systems, all files need access to these globals through `window.`
+
+### Event Handlers
+Player death (`game.js:71-103`), enemy death (`game.js:75-85`), muzzle flash (`game.js:88-94`) are registered as global functions and called from `entities.js`.
+
+## Input System
+
+Player.js maintains a global `Input` object (`player.js:151-158`) tracking:
+- `moveForward`, `moveBackward`, `moveLeft`, `moveRight` - bool flags
+- `mouseLook` - delta mouse movement (raw, no smoothing)
+- `fire` - weapon fire state
+
+Input updates from keydown/keyup events (`player.js:164-189`). Mouse look uses Pointer Lock API for smooth 360° rotation.
+
+## Movement Physics
+
+Based on Quake movement constants (`player.js:2-5`):
+- `MOV_ACCEL = 10` - Acceleration toward input direction
+- `MOV_FRICTION = 4` - Friction coefficient
+- `MOV_MAX = 320` - Maximum units/second
+- Movement uses velocity accumulation with clamping to max speed
+
+Collision is AABB-style checking against map tiles (map.js:40-67). Separate checks for X and Y axes allow sliding along walls.
+
+## Raycasting Engine
+
+`raycaster.js` implements DDA algorithm for vertical raycasting:
+- Casts one ray per screen column (320 rays)
+- Perpendicular distance calculation for correct wall sizing
+- Distance-based wall coloring (lighter on north/south walls)
+- Fixed 90° FOV, no texture mapping
+
+The engine renders to a single 2D canvas context but produces pseudo-3D view.
+
+## Enemy AI
+
+Enemy states (`entities.js:14`): 'PATROL' → 'CHASE' based on line-of-sight (120° FOV check, 500 unit range).
+
+AI decision flow:
+1. Check distance and angle to player
+2. Raycast from enemy through player to verify LOS (entities.js:173-202)
+3. State machine: PATROL moves between waypoints, CHASE pursues player
+4. Enemy fires at player every 1s if aligned (entities.js:89-106)
+
+Enemy hitbox checks ray intersection with 20-unit radius. Dead enemies are removed from `window.enemies` array and respawn after 5 seconds (game.js:76-85).
+
+## Particle System
+
+Blood particles (`entities.js:205-231`):
+- 5 squares spawned per hit with random velocity
+- Gravity affects Y velocity
+- Fade out over 0.5 seconds
+- Updated every frame, culled when life <= 0
+
+## HUD & Aesthetics
+
+HUD rendering (`hud.js`) runs after game rendering:
+- Health bar (green/red based on health %)
+- Ammo counter
+- White crosshair (4 lines)
+- CRT scanlines (0.15 opacity horizontal lines)
+- Win95-style gray borders
+
+Screen shake (`utils.js`): CSS `translate()` applied to canvas context before rendering (game.js:173).
+
+## Constants by File
+
+### map.js
+- `TILE_SIZE = 64` (quake units)
+- `MAP_WIDTH/HEIGHT = 16` (grid size)
+- MAP_DATA: 2D array (1=wall, 0=floor)
+
+### player.js
+- Movement constants (ACCEL, FRICTION, MAX)
+- Player radius: 10 units
+
+### entities.js
+- `WEAPON_FIRE_RATE = 150` ms
+- `ENEMY_FIRE_RATE = 1000` ms
+- `ENEMY_HEALTH = 75` (3 hits to kill)
+- Enemy collision margin: 15 units
+
+### raycaster.js
+- `VIEW_WIDTH/HEIGHT = 320/200`
+- FOV = 90° (π/2 radians)
+- Ray step size: 10 units
+
+## Modifying Map Design
+
+Edit MAP_DATA in map.js (16x16 grid):
+```javascript
+const MAP_DATA = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    // ... 14 more rows
+];
+```
+- 1 = wall, 0 = empty space
+- Adjust PLAYER_SPAWN/ENEMY_SPAWN coordinates to match new arena layout
+
+## Known Limitations
+
+- Single static arena (no level loading)
+- No textures or sprites (solid colors only)
+- Enemy AI limited to patrol waypoints
+- No sound/audio
+- Fixed 60 FPS target (delta time clamped at 0.1s)
