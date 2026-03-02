@@ -147,3 +147,86 @@ const MAP_DATA = [
 - Enemy AI limited to patrol waypoints
 - No sound/audio
 - Fixed 60 FPS target (delta time clamped at 0.1s)
+
+## Commit Message Format
+
+All git commits must follow the following format:
+
+```
+<type>: <subject>
+
+<body>
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+### Types
+- **feat**: New feature (enemy AI, weapons, HUD elements)
+- **fix**: Bug fix (collision, raycasting, AI behavior)
+- **refactor**: Code restructuring without behavior change
+- **enhance**: Enhancement to existing feature (tune constants, improve visuals)
+- **chore**: Maintenance tasks (git config, README updates, dependency changes)
+- **docs**: Documentation (CLAUDE.md, inline comments)
+- **perf**: Performance improvements (optimizations)
+- **style**: Code style changes (formatting, spacing) - rarely needed
+
+### Subject Line
+- Use imperative mood: "Add enemy AI" not "Added enemy AI"
+- Keep under 50 characters
+- Start with capital letter
+- No period at the end
+
+### Body
+- Wrap at 72 characters
+- Use blank line between subject and body
+- Explain what was changed and why
+- For bug fixes, reference the issue number if applicable
+
+### Examples
+
+```
+feat: Add enemy patrol behavior with waypoints
+
+Enemy now patrols between two waypoints when not chasing player.
+Waypoints defined in constructor and can be modified in entities.js.
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+```
+fix: Correct raycasting distance calculation
+
+Fixed fisheye effect by using perpendicular distance instead of
+raw ray distance. Walls now appear with consistent size when
+viewing at different angles.
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+```
+tune: Adjust movement constants for better feel
+
+Increased MOV_ACCEL to 12 for snappier acceleration.
+Decreased MOV_FRICTION to 3 for slightly more slide.
+Target: Reach max speed in ~0.08s instead of 0.1s.
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+```
+docs: Update CLAUDE.md with commit message guidelines
+
+Added commit message format section with types, subject line
+guidelines, and examples for different commit scenarios.
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+## Important Notes
+
+- Always add the `Co-Authored-By` line for AI-assisted commits
+- Avoid merging multiple unrelated changes in one commit
+- Use `--no-verify` only for convenience commits, not feature work
+- PR descriptions should reference relevant commits
+- Never skip hooks (--no-verify) on main branch
+- When pushing to GitHub, use `git push -u origin master`
