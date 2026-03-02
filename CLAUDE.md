@@ -8,6 +8,7 @@ The game is a single HTML file application:
 - Open `index.html` in any modern browser (Chrome, Edge, Firefox)
 - Click to lock mouse pointer
 - WASD - move, Mouse - look, Left Click - fire, R - reload/respawn
+- **Goal**: Kill the red blob enemy in the large arena
 
 No build tools required - runs directly from file system.
 
@@ -18,7 +19,7 @@ The game uses a custom 3D raycasting engine (Doom-style) with the following core
 ### Rendering Pipeline
 1. **Game Loop** (`game.js`) - Runs at 60 FPS using `requestAnimationFrame`
 2. **Update Phase** - Applies physics, AI, and state changes
-3. **Render Phase** - Raycasts vertical strips, draws walls/floor/ceiling
+3. **Render Phase** - Raycasts vertical strips, draws walls/floor/ceiling, renders sprites
 4. **HUD Overlay** - Renders on top with CRT scanlines effect
 
 ### Resolution & Pixelation
@@ -72,19 +73,32 @@ Collision is AABB-style checking against map tiles (map.js:40-67). Separate chec
 - Distance-based wall coloring (lighter on north/south walls)
 - Fixed 90° FOV, no texture mapping
 
+**Sprite Rendering** (entities.js):
+- Enemy sprites are rendered as red blobs with 3D shading
+- Sprites are depth-sorted (farther first) for correct occlusion
+- Billboarded to always face the player
+- Scaled based on distance (closer = larger)
+- Visible only when in front of player and within range (100-800 units)
+
 The engine renders to a single 2D canvas context but produces pseudo-3D view.
 
 ## Enemy AI
 
-Enemy states (`entities.js:14`): 'PATROL' → 'CHASE' based on line-of-sight (120° FOV check, 500 unit range).
+**Current Implementation**: Simplified chase AI
+- Enemy patrols only when far from player (outside 600 unit range)
+- When within range, enemy chases player directly
+- Enemy always faces player and fires every 1 second if aligned
+- Line-of-sight check for shooting (raycast to player)
+- Death handling: spawns blood particles, adds 30 ammo, respawns after 5 seconds
+- **Only one enemy exists at a time** (array always contains exactly one enemy)
 
-AI decision flow:
-1. Check distance and angle to player
-2. Raycast from enemy through player to verify LOS (entities.js:173-202)
-3. State machine: PATROL moves between waypoints, CHASE pursues player
-4. Enemy fires at player every 1s if aligned (entities.js:89-106)
+**Sprite Rendering**:
+- Enemy rendered as red blob with lighter center for 3D effect
+- Sprite size: 100 pixels (scaled by distance for 3D effect)
+- Visible range: 100-800 units from player
+- Depth-sorted with walls (far sprites drawn before walls)
 
-Enemy hitbox checks ray intersection with 20-unit radius. Dead enemies are removed from `window.enemies` array and respawn after 5 seconds (game.js:76-85).
+Enemy hitbox checks ray intersection with 20-unit radius.
 
 ## Particle System
 
@@ -99,18 +113,21 @@ Blood particles (`entities.js:205-231`):
 HUD rendering (`hud.js`) runs after game rendering:
 - Health bar (green/red based on health %)
 - Ammo counter
+- **"KILL THE RED BLOB" instruction** at top center
 - White crosshair (4 lines)
 - CRT scanlines (0.15 opacity horizontal lines)
 - Win95-style gray borders
 
-Screen shake (`utils.js`): CSS `translate()` applied to canvas context before rendering (game.js:173).
+Screen shake (`utils.js`): CSS `translate()` applied to canvas context before rendering (game.js:227).
 
 ## Constants by File
 
 ### map.js
 - `TILE_SIZE = 64` (quake units)
 - `MAP_WIDTH/HEIGHT = 16` (grid size)
-- MAP_DATA: 2D array (1=wall, 0=floor)
+- MAP_DATA: 2D array representing a single large rectangular arena
+- `PLAYER_SPAWN = { x: 128, y: 128 }`
+- `ENEMY_SPAWN = { x: 384, y: 384 }`
 
 ### player.js
 - Movement constants (ACCEL, FRICTION, MAX)
@@ -119,7 +136,9 @@ Screen shake (`utils.js`): CSS `translate()` applied to canvas context before re
 ### entities.js
 - `WEAPON_FIRE_RATE = 150` ms
 - `ENEMY_FIRE_RATE = 1000` ms
-- `ENEMY_HEALTH = 75` (3 hits to kill)
+- `ENEMY_HEALTH = 100` (4 hits to kill)
+- Enemy sprite size: 100 pixels
+- Enemy chase range: 600 units
 - Enemy collision margin: 15 units
 
 ### raycaster.js
@@ -143,8 +162,8 @@ const MAP_DATA = [
 ## Known Limitations
 
 - Single static arena (no level loading)
-- No textures or sprites (solid colors only)
-- Enemy AI limited to patrol waypoints
+- Sprites now render for enemies (red blob) and walls use solid colors
+- Enemy AI is simplified (chase only)
 - No sound/audio
 - Fixed 60 FPS target (delta time clamped at 0.1s)
 
